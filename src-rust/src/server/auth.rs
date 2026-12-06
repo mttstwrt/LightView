@@ -66,7 +66,7 @@ pub enum Trust {
     /// Any paired client. Browse, tag, rate, upload, move to trash, restore.
     Device,
     /// A loopback bind only. Copy, move, clipboard, open-with, open a gallery,
-    /// list a directory, install a plugin, purge trash, merge duplicates.
+    /// list a directory, open the plugins folder, purge trash, merge duplicates.
     Owner,
 }
 

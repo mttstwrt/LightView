@@ -13,16 +13,24 @@
 // Run button, with progress arriving on the same event stream as everything
 // else, so this panel can be closed while a run continues.
 //
-// **Under `--serve` this renders nothing.** Plugins are installed beside the
+// **Under `--serve` this is never opened.** Plugins are installed beside the
 // viewer, not on the server, and the server could not run the models anyway —
-// so the list is empty and the command that opens this panel is absent. An
-// honest absence beats a disabled control explaining itself in a tooltip.
+// so the command that opens this panel is absent there. An honest absence beats
+// a disabled control explaining itself in a tooltip. The "Open plugins folder"
+// button follows the same rule for a sharper reason: it raises a file manager
+// on the machine the server runs on, which is the person's own machine only on
+// a loopback bind.
+//
+// **It opens with no plugins installed, on purpose**: the empty state is the
+// way to the first one, so the button must not depend on a roster that is empty
+// exactly when it is needed.
 
-import { onCleanup, onMount, Show, For } from "solid-js";
+import { createSignal, onCleanup, onMount, Show, For } from "solid-js";
 
 import { CloseIcon } from "./topbar/icons";
 import { displayPaths } from "../stores/galleryStore";
 import { loadPlugins, plugins, run } from "../stores/activityStore";
+import { isOwner } from "../stores/settingsStore";
 import { api } from "../lib/ipc";
 
 /** The panel: choose an installed plugin and run it over what the current
@@ -61,6 +69,20 @@ export function AutoTagPanel(props: { onClose: () => void }) {
   };
 
   const count = () => displayPaths().length;
+
+  /** Why the file manager did not open, or null. The server's message names the
+   *  folder, so a headless host still says where to go by hand. */
+  const [openError, setOpenError] = createSignal<string | null>(null);
+
+  /** Ask the host to show the plugins folder in its file manager. */
+  const openFolder = async () => {
+    setOpenError(null);
+    try {
+      await api.openPluginsDir();
+    } catch (e) {
+      setOpenError(e instanceof Error ? e.message : String(e));
+    }
+  };
 
   return (
     <div class="fixed inset-0 z-[200] flex flex-col safe-panel" style={{ background: "rgba(10, 10, 10, 0.98)" }}>
@@ -127,6 +149,22 @@ export function AutoTagPanel(props: { onClose: () => void }) {
                   );
                 }}
               </For>
+            </div>
+          </Show>
+
+          <Show when={isOwner()}>
+            <div class="flex flex-col gap-1.5 items-start">
+              <button
+                onClick={() => void openFolder()}
+                class="px-2.5 py-1.5 text-[11px] rounded-md cursor-pointer transition-colors bg-neutral-800 text-neutral-300 hover:bg-neutral-700 hover:text-neutral-100"
+              >
+                Open plugins folder
+              </button>
+              <Show when={openError()}>
+                <p class="text-[11px] text-red-400/80 leading-relaxed break-words">
+                  {openError()}
+                </p>
+              </Show>
             </div>
           </Show>
 

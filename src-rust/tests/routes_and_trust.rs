@@ -258,6 +258,7 @@ async fn an_owner_command_is_refused_on_a_served_bind() {
         "move_files",
         "clipboard_files",
         "open_with",
+        "open_plugins_dir",
         "purge_trash",
         "merge_duplicates",
     ] {

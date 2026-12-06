@@ -33,7 +33,8 @@ four tiers as WebP, ETag/304, Range/206, `?original=true` on a PNG and (with
 `heif-enc` present) a HEIC, traversal, the SPA fallback, a video
 thumbnail, the companion round trip, `set::` and `user::` filters, a set's
 order (the `name::N` sidecar entry, the set view, a rename carrying it, a name
-refused, an empty order clearing it), the watcher, and a second launch finding
+refused, an empty order clearing it), the watcher, the plugins folder handed to
+a stub `xdg-open` that no argument can redirect, and a second launch finding
 the lock. Served mode: TLS, `/cert`, pairing, five
 `Owner` refusals, a cross-site POST, and device revocation. Then plugins: a run
 over a gallery containing a clip, a re-run that skips, a version bump that

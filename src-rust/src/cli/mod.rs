@@ -129,7 +129,7 @@ async fn open(dirs: &Dirs, dir: &Path) -> Result<std::process::ExitCode, String>
     // would otherwise be unknowable — which is also why there is no
     // `--no-browser` flag to define.
     println!("{url}");
-    if let Err(e) = open_browser(&url).await {
+    if let Err(e) = crate::util::desktop::open(&url).await {
         eprintln!("lightview: could not launch a browser ({e}); open the URL above");
     }
 
@@ -161,7 +161,7 @@ async fn open_the_running_one(cache_dir: &Path) -> Result<std::process::ExitCode
         );
     };
     println!("{}", instance.url);
-    if let Err(e) = open_browser(&instance.url).await {
+    if let Err(e) = crate::util::desktop::open(&instance.url).await {
         eprintln!("lightview: could not launch a browser ({e}); open the URL above");
     }
     Ok(std::process::ExitCode::SUCCESS)
@@ -624,20 +624,4 @@ fn prune_cache(dirs: &Dirs) -> Result<std::process::ExitCode, String> {
 /// `server.toml`, or its defaults when there is none.
 fn load_config(dirs: &Dirs) -> Result<ServerConfig, String> {
     ServerConfig::load(&dirs.server_toml()).map_err(|e| e.to_string())
-}
-
-/// Hand the URL to the desktop. Failure is reported, never fatal.
-///
-/// `tokio::process` so the handoff leaves nothing behind: `xdg-open` exits the
-/// moment it has handed off, and a `std::process::Child` dropped without a
-/// `wait` would sit in the process table as a zombie for as long as this
-/// gallery stays open. `async` because the spawn needs the reactor.
-async fn open_browser(url: &str) -> Result<(), String> {
-    tokio::process::Command::new("xdg-open")
-        .arg(url)
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
 }

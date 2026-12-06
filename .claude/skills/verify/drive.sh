@@ -33,10 +33,24 @@ echo "== host administration =="
 PIN=$("$BIN" pair --data-dir "$D" 2>/dev/null)
 if [[ "$PIN" =~ ^[0-9]{6}$ ]]; then ok "pair prints a 6-digit PIN"; else bad "pair printed: $PIN"; fi
 "$BIN" devices --data-dir "$D" 2>/dev/null | grep -q "no paired devices" && ok "devices lists none yet" || bad "devices"
+# Before the plugin section below does its own `mkdir -p`: a check made after it
+# would pass whether or not startup creates the folder.
+[ -d "$D/data/plugins" ] && ok "a fresh state directory has its plugin install root" \
+  || bad "no plugins/ after the first commands ran"
 echo "hunter2" | "$BIN" password --data-dir "$D" >/dev/null 2>&1 && ok "password set" || bad "password"
 grep -q 'password_hash = "\$argon2id' "$D/config/server.toml" && ok "argon2id hash in server.toml" || bad "no hash"
 "$BIN" password --clear --data-dir "$D" >/dev/null 2>&1 && ok "password cleared" || bad "password --clear"
 "$BIN" cache --data-dir "$D" 2>/dev/null | grep -q "galleries" && ok "cache prints its directory" || bad "cache"
+
+# A stand-in for the desktop, because this host has neither a display nor a file
+# manager: every `xdg-open` the binary runs appends its argument to a log. The
+# browser launch at startup goes through it too, so a check reads the log for
+# the line it wants rather than for "was called".
+OPENED="$WORK/xdg-open.log"
+mkdir -p "$WORK/bin"
+printf '#!/bin/sh\necho "$1" >> "%s"\n' "$OPENED" > "$WORK/bin/xdg-open"
+chmod +x "$WORK/bin/xdg-open"
+export PATH="$WORK/bin:$PATH"
 
 echo "== lightview <dir> : loopback, Owner =="
 "$BIN" "$G" --data-dir "$D" > "$WORK/open.log" 2>"$WORK/open.err" &
@@ -125,6 +139,18 @@ for pl in $(echo "$DIRS" | jq -r '.places[].path'); do
 done
 [ "$MISSING" = "0" ] && ok "every pinned place exists" || bad "the sidebar offers a dead end"
 echo "$DIRS" | jq -e '.parent != null' >/dev/null && ok "the listing carries its parent, so the picker walks up" || bad "no parent: $DIRS"
+
+# Opening the plugins folder hands the desktop exactly the server's own plugin
+# root. The spawn is not awaited, so the stub's line arrives a moment after the
+# answer does.
+inv open_plugins_dir | jq -e '.ok == true' >/dev/null && ok "open_plugins_dir answers" || bad "open_plugins_dir"
+for _ in $(seq 1 25); do grep -qxF "$D/data/plugins" "$OPENED" 2>/dev/null && break; sleep 0.2; done
+grep -qxF "$D/data/plugins" "$OPENED" && ok "the desktop was handed the plugin root" \
+  || bad "xdg-open saw: $(cat "$OPENED" 2>/dev/null)"
+inv open_plugins_dir '{"path":"/etc"}' >/dev/null
+sleep 0.5
+grep -qxF "/etc" "$OPENED" && bad "a request chose what was opened" \
+  || ok "no argument can choose what is opened"
 
 for tier in js j jm jh; do
   ct=$(curl -s -b "$J" -o "$WORK/t.webp" -w '%{content_type}' "$BASE/thumb/$tier/tall.png")
@@ -284,7 +310,7 @@ sinv get_items | jq -e '.items | length >= 3' >/dev/null && ok "a paired phone s
 sinv get_capabilities | jq -e '.trust == "device" and .clipboard == false' >/dev/null \
   && ok "a phone is told it has no clipboard" || bad "served caps"
 
-for cmd in list_dirs copy_files purge_trash merge_duplicates; do
+for cmd in list_dirs copy_files open_plugins_dir purge_trash merge_duplicates; do
   st=$(curl -sk -b "$PJ" -o /dev/null -w '%{http_code}' -H 'content-type: application/json' \
        -H 'sec-fetch-site: same-origin' -d "{\"command\":\"$cmd\",\"args\":{\"path\":\"/tmp\"}}" \
        https://127.0.0.1:18443/api/invoke)

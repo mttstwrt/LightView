@@ -25,7 +25,8 @@ license=('GPL-3.0-or-later')
 
 # libheif is linked, not shelled out to. ffmpeg and ffprobe are subprocesses,
 # for video thumbnails and frame extraction — without them clips fall back to a
-# placeholder rather than failing. xdg-utils opens the browser in local mode.
+# placeholder rather than failing. xdg-utils opens the browser, and the plugins
+# folder, in local mode.
 depends=('libheif' 'ffmpeg' 'xdg-utils')
 
 # Node is a build dependency because `dist/` must exist before any cargo

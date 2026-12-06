@@ -748,6 +748,77 @@ try {
   server.kill("SIGTERM");
 }
 
+// The same panel on a machine with nothing installed and no desktop to hand a
+// folder to.
+//
+// Two things the run above cannot see, because it installs a plugin before it
+// starts. The Auto-tagging entry must be offered when the roster is empty — it
+// used to be gated on a plugin existing, which hid the one panel that says
+// where plugins go. And a failed handoff must be said on screen, naming the
+// program and the folder, rather than being a click that does nothing. `PATH`
+// is an empty directory, so `xdg-open` is missing on every host, including a
+// developer's, where a real one would open a file manager on a temp directory.
+// The handoff that succeeds is `drive.sh`'s, through a stub.
+{
+  const emptyGallery = join(work, "gallery-empty");
+  const emptyState = join(work, "state-empty");
+  const noPath = join(work, "no-path");
+  execFileSync("mkdir", ["-p", emptyGallery, noPath]);
+  execFileSync("ffmpeg", [
+    "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x240:duration=1",
+    "-frames:v", "1", join(emptyGallery, "a.png"),
+  ]);
+
+  const bare = spawn(BIN, [emptyGallery, "--data-dir", emptyState], {
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, PATH: noPath },
+  });
+  let bareOut = "";
+  bare.stdout.on("data", (d) => (bareOut += d));
+  let bareBrowser = null;
+  try {
+    const bareUrl = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`no URL on stdout:\n${bareOut}`)), 30_000);
+      const poll = setInterval(() => {
+        const line = bareOut.split("\n").find((l) => l.startsWith("http://"));
+        if (line) {
+          clearInterval(poll);
+          clearTimeout(timer);
+          resolve(line.trim());
+        }
+      }, 100);
+    });
+    bareBrowser = await chromium.launch({
+      executablePath: CHROMIUM,
+      args: ["--no-sandbox", "--headless=new"],
+      env: { ...process.env, LANG: "C.UTF-8", LC_ALL: "C.UTF-8" },
+    });
+    const bp = await bareBrowser.newPage({ viewport: { width: 1280, height: 900 } });
+    await bp.goto(bareUrl, { waitUntil: "domcontentloaded" });
+    await bp.waitForFunction(() => !window.location.search.includes("t="), { timeout: 15_000 });
+
+    await bp.locator("button[title='Actions']").click();
+    await bp.locator("text=Auto-tagging").click();
+    await bp.waitForSelector("text=No plugins installed", { timeout: 10_000 });
+    ok("with nothing installed, Auto-tagging is still offered and its panel says so");
+
+    const button = bp.locator("button", { hasText: "Open plugins folder" });
+    check("the panel offers to open the plugins folder", (await button.count()) === 1);
+    await button.click();
+    await bp.waitForSelector("text=could not run xdg-open", { timeout: 10_000 });
+    const shown = await bp.locator("text=could not run xdg-open").first().innerText();
+    check(
+      `a failed handoff says what failed and where the folder is (${shown})`,
+      shown.includes(join(emptyState, "data", "plugins")),
+    );
+  } catch (e) {
+    bad(`threw: ${e}`);
+  } finally {
+    await bareBrowser?.close();
+    bare.kill("SIGTERM");
+  }
+}
+
 console.log(`\n== ${passed} passed, ${failed} failed ==`);
 if (stderr.trim()) console.log(`--- server stderr ---\n${stderr.trim()}`);
 process.exit(failed === 0 ? 0 : 1);

@@ -135,7 +135,8 @@ A plugin is a directory under `$XDG_DATA_HOME/lightview/plugins/` (usually
 `~/.local/share/lightview/plugins/`) whose name matches the `name` in its
 `manifest.json`. Copying the directory there installs it — there is no install
 command, for the same reason the password and pairing are administered from a
-shell.
+shell. The folder exists from the first run, and in a local session
+**Auto-tagging → Open plugins folder** opens it in your file manager.
 
 The directory name is the identity, and the manifest's `name` is checked against
 it. LightView never builds a path from a name it was sent: it scans the install
@@ -224,7 +225,7 @@ dependency-free `python3`, about sixty lines.
 | Node 20+ | the SPA, which is **embedded into the binary** |
 | `libheif` ≥ 1.21 | linked, for HEIC/HEIF |
 | `ffmpeg` + `ffprobe` | at runtime, for video thumbnails and frame extraction |
-| `xdg-utils` | at runtime, to open a browser in local mode |
+| `xdg-utils` | at runtime, to open a browser or a folder in local mode |
 
 ```sh
 npm ci && npm run build            # dist/ must exist before any cargo command

@@ -387,6 +387,11 @@ export const api = {
   // --- Plugins ---
   listPlugins: () => invoke<PluginInfo[]>("list_plugins"),
 
+  /** Show the plugins folder in the host's file manager. `Owner` only, and it
+   *  takes no argument — the server decides which folder. A failure's message
+   *  names the folder, so it can be shown as the way to find it by hand. */
+  openPluginsDir: () => invoke<{ ok: boolean }>("open_plugins_dir"),
+
   /** Run a plugin over a selection. Progress arrives as `job-progress` events
    *  and the terminal `job-finished`, never as a return value: a run over a
    *  thousand files outlives any request. */
