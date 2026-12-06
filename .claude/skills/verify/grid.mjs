@@ -797,6 +797,7 @@ try {
     await bp.goto(bareUrl, { waitUntil: "domcontentloaded" });
     await bp.waitForFunction(() => !window.location.search.includes("t="), { timeout: 15_000 });
 
+    await bp.mouse.move(640, 4); // the top bar hides until the pointer nears it
     await bp.locator("button[title='Actions']").click();
     await bp.locator("text=Auto-tagging").click();
     await bp.waitForSelector("text=No plugins installed", { timeout: 10_000 });
