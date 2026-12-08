@@ -40,8 +40,7 @@ import {
   GearIcon,
   type Icon,
 } from "./icons";
-import { capabilities } from "../../stores/settingsStore";
-import { plugins } from "../../stores/activityStore";
+import { capabilities, isOwner } from "../../stores/settingsStore";
 import { hapticTick } from "../../lib/haptics";
 
 /** What each command does. Supplied by `App`, which owns the panels' open
@@ -88,10 +87,15 @@ function commands(h: CommandHandlers): Command[] {
       label: "Auto-tagging",
       icon: AutoTagIcon,
       // Plugins are installed beside the viewer, not on the server, and the
-      // server could not run the models anyway — so on a `--serve` bind this
-      // list is empty and the entry is simply absent. An honest absence beats
-      // a disabled control that explains itself in a tooltip nobody opens.
-      available: () => plugins().length > 0,
+      // server could not run the models anyway — so the entry is offered where
+      // there is a viewer (`Owner`) and is simply absent on a `--serve` bind.
+      // An honest absence beats a disabled control that explains itself in a
+      // tooltip nobody opens.
+      //
+      // **Not gated on a plugin being installed.** The panel's empty state is
+      // where the way to install the first one lives, and gating on a non-empty
+      // roster made that state unreachable.
+      available: () => isOwner(),
       run: h.openAutoTag,
     },
     {

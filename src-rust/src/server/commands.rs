@@ -407,6 +407,21 @@ pub async fn dispatch(
             Ok(json!(listed))
         }
 
+        "open_plugins_dir" => {
+            // `Owner`, and **no arguments**: like `open_with`, nothing on the
+            // wire can name what is opened — the server computes the directory
+            // — and a file manager appearing on the host is for whoever is at
+            // it, not for a phone. The error names the program, because a bare
+            // `NotFound` from the spawn reads as "the folder is missing" when
+            // it is `xdg-open` that is.
+            require(state, Trust::Owner)?;
+            let dir = state.dirs.plugins();
+            crate::util::desktop::open(&dir).await.map_err(|e| {
+                failed(format!("could not run xdg-open on {}: {e}", dir.display()))
+            })?;
+            Ok(json!({ "ok": true }))
+        }
+
         "run_plugin" => {
             // `Device`, and it simply reports "no plugins installed" under
             // `--serve` — plugins live beside the viewer, so there is nothing

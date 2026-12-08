@@ -139,12 +139,19 @@ impl Dirs {
         self.config.join("server.toml")
     }
 
-    /// Create the three roots. Called once at startup; the gallery
-    /// subdirectory is created when a gallery is opened.
+    /// Create the three roots and the plugin install root under `data`. Called
+    /// once at startup; the gallery subdirectory is created when a gallery is
+    /// opened.
+    ///
+    /// The plugin root is here rather than created by whatever first needs it
+    /// because installing is a bare `cp -r <plugin> <plugins>/`, and with no
+    /// `<plugins>/` that copies the plugin **as** `plugins` — the wrong layout,
+    /// with no error to say so.
     pub fn ensure(&self) -> std::io::Result<()> {
         std::fs::create_dir_all(&self.cache)?;
         std::fs::create_dir_all(&self.data)?;
         std::fs::create_dir_all(&self.config)?;
+        std::fs::create_dir_all(self.plugins())?;
         Ok(())
     }
 }
@@ -188,6 +195,17 @@ mod tests {
         assert_eq!(d.cache(), Path::new("/tmp/lv-test/cache"));
         assert_eq!(d.data(), Path::new("/tmp/lv-test/data"));
         assert_eq!(d.config(), Path::new("/tmp/lv-test/config"));
+    }
+
+    #[test]
+    fn ensure_creates_the_plugin_install_root() {
+        let root = tempfile::tempdir().unwrap();
+        let d = Dirs::under(root.path());
+        assert!(!d.plugins().exists());
+        d.ensure().unwrap();
+        assert!(d.plugins().is_dir());
+        // And again: startup runs it every time.
+        d.ensure().unwrap();
     }
 
     #[test]
